@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore 10,000 Big Five personality profiles and see how much people within each group differ.">
+  <title>Mapping personality · Luděk Stehlík</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="profiles.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true" fill="#08786c">
+        <circle cx="4" cy="21" r="3"/><circle cx="12" cy="12" r="4"/><circle cx="11" cy="27" r="2"/><circle cx="20" cy="21" r="5"/><circle cx="23" cy="5" r="3"/><circle cx="31" cy="14" r="3" fill="#c65327"/>
+      </svg>
+      <span>People Analytics</span><span class="by">Luděk Stehlík</span>
+    </div>
+    <nav><button id="about">How it works</button><a href="https://blog-about-people-analytics.netlify.app/posts/2025-09-09-dimensional-traits-vs-personality-types/" target="_blank" rel="noopener">Read the post ↗</a></nav>
+  </header>
+  <main>
+    <h1>Do personalities fall into types?</h1>
+    <p class="lead">Of 10,000 Big Five profiles, <strong>60.6% fell outside any cluster.</strong> Explore the ten clusters to see how much people within each one differ.</p>
+    <p id="error" role="alert" hidden>Profile data unavailable. Keep profiles.js in the same folder as this page and reopen it.</p>
+    <noscript>Enable JavaScript to explore the map.</noscript>
+    <div class="workspace">
+      <section class="map" aria-labelledby="map-title">
+        <div class="map-head">
+          <h2 id="map-title">3D profile map</h2>
+          <label><input id="noise" type="checkbox" checked>Show unassigned</label>
+        </div>
+        <div id="scene">
+          <canvas id="cloud" tabindex="0" role="img" aria-label="Rotatable map of 10,000 profiles. Use arrow keys to rotate, plus and minus to zoom. Select groups with the buttons below." aria-describedby="hint"></canvas>
+          <div class="tools">
+            <button id="plus" title="Zoom in" aria-label="Zoom in">+</button>
+            <button id="minus" title="Zoom out" aria-label="Zoom out">−</button>
+            <button id="home" title="Reset view" aria-label="Reset view">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.7 7M3 4v7h7"/></svg>
+            </button>
+          </div>
+          <div id="tip" hidden></div>
+        </div>
+        <p id="hint">Drag to rotate. Select a dot or a group below.</p>
+        <div id="groups" role="group" aria-label="Select a cluster or view unassigned profiles"></div>
+      </section>
+      <section class="detail" aria-label="Big Five trait percentiles">
+        <div aria-live="polite">
+          <h2><i id="dot"></i><span id="groupName"></span></h2>
+          <p id="count"></p>
+        </div>
+        <div class="switch" role="group" aria-label="Profile display">
+          <button id="individual" aria-pressed="true">Individual profiles</button>
+          <button id="range" aria-pressed="false">Middle 80%</button>
+        </div>
+        <div id="graph">
+          <canvas id="lines" aria-hidden="true"></canvas>
+          <div id="labels"></div>
+        </div>
+        <div class="legend"><span>Mean percentile</span><span id="context">Individual profile</span></div>
+        <p id="finding"></p>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <span>Data from <a href="https://osf.io/wxvth/files/osfstorage" target="_blank" rel="noopener">Johnson’s IPIP-NEO-300 ↗</a></span>
+    <span>3D UMAP · HDBSCAN · <a href="https://github.com/lstehlik2809/personality-mapping" target="_blank" rel="noopener">Original R code ↗</a></span>
+  </footer>
+  <dialog aria-labelledby="how">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="how">How to read the map</h2>
+    <p>Each dot represents one person in a random sample of 10,000 complete Big Five profiles. UMAP projects five traits into three dimensions. Nearby dots tend to have similar profiles. The axes have no direct psychological meaning.</p>
+    <p>HDBSCAN identified ten dense groups using a minimum of 100 points. The 6,064 gray dots are unassigned (group 0 in the original analysis). Clusters depend on the sample and analysis settings. They do not establish fixed personality types.</p>
+    <p>Choose a group to see its mean and individual profiles. A percentile of 70 means 70% of the full sample scored at or below that score. The dashed line marks 50. The middle 80% spans the 10th to 90th percentiles within the selected group on each trait.</p>
+    <p>Use the arrow keys on the map to rotate, + and − to zoom, or Home to restore the initial view. All groups are also available below the map.</p>
+  </dialog>
+</body>
+</html>
