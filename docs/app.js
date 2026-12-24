@@ -31,6 +31,8 @@ function start() {
     return {id,color,items,stats};
   });
   let selected = 10, range = false, yaw, pitch, zoom, targets = [], drag;
+  // The 3D point in the middle of a zoomed-in map. Null keeps the whole cloud centred.
+  let focus = null, view;
   const buttons = [...groups.slice(1),groups[0]].map(g=>{
     const button = document.createElement('button');
     button.style.setProperty('--color',g.color);
@@ -57,22 +59,31 @@ function start() {
     ctx.fillStyle=color;
     ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
   }
+  // Screen axes (right, down, towards the viewer) in the coordinates of the data.
+  function axes() {
+    const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+    return [[cy,0,-sy],[sp*sy,-cp,sp*cy],[cp*sy,sp,cp*cy]];
+  }
+  const along=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   function drawMap() {
     const {ctx,w,h}=setup(cloud);
-    const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+    const [right,down,near]=axes();
     // Orthographic projection. Keep the same scale for all three UMAP coordinates.
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
     for(const p of points) {
-      const z=sy*p.x+cy*p.z;
-      p.u=cy*p.x-sy*p.z; p.v=-cp*p.y+sp*z; p.depth=sp*p.y+cp*z;
+      const at=[p.x,p.y,p.z];
+      p.u=along(at,right); p.v=along(at,down); p.depth=along(at,near);
       x0=Math.min(x0,p.u); x1=Math.max(x1,p.u);
       y0=Math.min(y0,p.v); y1=Math.max(y1,p.v);
     }
     const scale=zoom*Math.min((w-48)/(x1-x0),(h-28)/(y1-y0));
     const size=Math.max(.72,Math.min(w/560,h/375,1.3))*Math.sqrt(zoom);
+    const home=[(x1+x0)/2,(y1+y0)/2];
+    const mid=focus?[along(focus,right),along(focus,down)]:home;
+    view={w,h,scale,home,mid,box:[x0,x1,y0,y1]};
     for(const p of points) {
-      p.sx=(p.u-(x1+x0)/2)*scale+w/2;
-      p.sy=(p.v-(y1+y0)/2)*scale+h/2;
+      p.sx=(p.u-mid[0])*scale+w/2;
+      p.sy=(p.v-mid[1])*scale+h/2;
     }
     const sorted=points.filter(p=>p.group || $('noise').checked).sort((a,b)=>a.depth-b.depth);
     targets=[];
@@ -80,6 +91,7 @@ function start() {
     for(const assigned of [false,true]) {
       for(const p of sorted) {
         if(!!p.group!==assigned) continue;
+        if(p.sx<-20||p.sx>w+20||p.sy<-20||p.sy>h+20) continue;
         const chosen=p.group===selected;
         ctx.globalAlpha=chosen ? .94 : assigned ? .78 : .37;
         const r=size*(chosen?2.45:assigned?2.1:1.55)*Math.max(.7,1+p.depth*.048);
@@ -171,8 +183,45 @@ function start() {
     drawChart();
   };
   $('noise').onchange=()=>{if(!$('noise').checked && !selected)choose(10);else drawMap()};
-  function reset(){yaw=.27;pitch=-.90;zoom=1;drawMap()}
-  function zoomBy(f){zoom=Math.max(.65,Math.min(3,zoom*f));drawMap()}
+  let frame=0;
+  function redraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawMap()})}
+  function reset(){yaw=.27;pitch=-.90;zoom=1;focus=null;drawMap()}
+  // Zooming in keeps the spot at x, y in place. Zooming out drifts back to the whole cloud.
+  function zoomBy(f,x=view.w/2,y=view.h/2) {
+    const old=zoom, {home,mid,scale,box}=view;
+    zoom=Math.max(.65,Math.min(12,zoom*f));
+    if(zoom<=1) focus=null;
+    else {
+      const [right,down,near]=axes(), next=scale*zoom/old;
+      let u,v;
+      if(zoom>old) {
+        u=mid[0]+(x-view.w/2)*(1/scale-1/next);
+        v=mid[1]+(y-view.h/2)*(1/scale-1/next);
+      } else {
+        const left=(zoom-1)/(old-1);
+        u=home[0]+(mid[0]-home[0])*left;
+        v=home[1]+(mid[1]-home[1])*left;
+      }
+      u=Math.max(box[0],Math.min(box[1],u));
+      v=Math.max(box[2],Math.min(box[3],v));
+      const d=focus?along(focus,near):0;
+      focus=[0,1,2].map(i=>u*right[i]+v*down[i]+d*near[i]);
+      view.mid=[u,v];
+    }
+    view.scale=scale*zoom/old;
+    $('tip').hidden=true;
+    redraw();
+  }
+  // Rotate a zoomed-in map around the dots in the middle so that they stay in view.
+  function pivot() {
+    if(!focus) return;
+    const near=axes()[2], reach=Math.min(view.w,view.h)/4;
+    let sum=0,n=0;
+    for(const p of points) if(Math.hypot(p.sx-view.w/2,p.sy-view.h/2)<reach){sum+=p.depth;n++}
+    if(!n) return;
+    const shift=sum/n-along(focus,near);
+    focus=focus.map((c,i)=>c+shift*near[i]);
+  }
   $('home').onclick=reset;
   $('plus').onclick=()=>zoomBy(1.2);
   $('minus').onclick=()=>zoomBy(1/1.2);
@@ -180,7 +229,7 @@ function start() {
     const action={ArrowLeft:()=>yaw-=.15,ArrowRight:()=>yaw+=.15,
       ArrowUp:()=>pitch+=.15,ArrowDown:()=>pitch-=.15,
       '+':()=>zoomBy(1.2),'=':()=>zoomBy(1.2),'-':()=>zoomBy(1/1.2),Home:reset}[e.key];
-    if(action){e.preventDefault();action();drawMap()}
+    if(action){e.preventDefault();if(e.key.startsWith('Arrow'))pivot();action();drawMap()}
   };
   function hit(x,y){
     let best=null, nearest=9;
@@ -195,10 +244,10 @@ function start() {
     if(drag||e.button!==0)return;
     $('tip').hidden=true;
     cloud.setPointerCapture(e.pointerId);
+    pivot();
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,moved:false};
     cloud.style.cursor='grabbing';
   };
-  let frame=0;
   cloud.onpointermove=e=>{
     if(drag) {
       if(drag.id!==e.pointerId)return;
@@ -206,7 +255,7 @@ function start() {
       if(Math.hypot(dx,dy)>4)drag.moved=true;
       if(drag.moved) {
         yaw=drag.yaw+dx*.009;pitch=drag.pitch+dy*.009;
-        if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawMap()});
+        redraw();
       }
     } else if(e.pointerType!=='touch') {
       const t=hit(e.offsetX,e.offsetY), tip=$('tip');
@@ -229,17 +278,20 @@ function start() {
     drag=null;cloud.style.cursor='grab';
   };
   cloud.onlostpointercapture=cloud.onpointercancel=()=>{drag=null};
-  // A plain wheel scrolls the page. Ctrl or Cmd with the wheel, or a trackpad pinch, zooms.
-  let hintTimer;
+  // The wheel zooms at the cursor. From the whole cloud, scrolling down moves the page on.
+  let wheeled=0;
   cloud.addEventListener('wheel',e=>{
     if(!e.deltaY)return;
-    const hint=$('wheelHint').classList;
-    if(!e.ctrlKey&&!e.metaKey){
-      hint.add('on');
-      clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.remove('on'),1100);
-      return;
-    }
-    e.preventDefault();hint.remove('on');zoomBy(e.deltaY<0?1.09:1/1.09);
+    const pinch=e.ctrlKey||e.metaKey, out=e.deltaY>0&&zoom<=1;
+    const same=e.timeStamp-wheeled<300; // still the gesture that was zooming out
+    if(out&&!pinch&&!same)return;
+    e.preventDefault();
+    wheeled=e.timeStamp;
+    if(out)return;
+    const delta=e.deltaY*(e.deltaMode?33:1)*(pinch?6:1);
+    let f=Math.exp(-Math.max(-120,Math.min(120,delta))*.0016);
+    if(zoom>1)f=Math.max(f,1/zoom);
+    zoomBy(f,e.offsetX,e.offsetY);
   },{passive:false});
   if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='Swipe sideways to rotate. Select a dot or a group below.';
   reset();choose(selected);
