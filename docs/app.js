@@ -229,10 +229,19 @@ function start() {
     drag=null;cloud.style.cursor='grab';
   };
   cloud.onlostpointercapture=cloud.onpointercancel=()=>{drag=null};
+  // A plain wheel scrolls the page. Ctrl or Cmd with the wheel, or a trackpad pinch, zooms.
+  let hintTimer;
   cloud.addEventListener('wheel',e=>{
-    if(e.ctrlKey||e.metaKey)return;
-    e.preventDefault();zoomBy(e.deltaY<0?1.09:1/1.09);
+    if(!e.deltaY)return;
+    const hint=$('wheelHint').classList;
+    if(!e.ctrlKey&&!e.metaKey){
+      hint.add('on');
+      clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.remove('on'),1100);
+      return;
+    }
+    e.preventDefault();hint.remove('on');zoomBy(e.deltaY<0?1.09:1/1.09);
   },{passive:false});
+  if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='Swipe sideways to rotate. Select a dot or a group below.';
   reset();choose(selected);
   const resize=new ResizeObserver(()=>{drawMap();drawChart()});
   resize.observe(scene);resize.observe($('graph'));
