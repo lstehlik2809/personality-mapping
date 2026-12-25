@@ -133,13 +133,13 @@ function start() {
     }
     for(const t of [0,25,50,75,100]){
       ctx.setLineDash(t===50?[4,4]:[]);
-      segment(X(t),Y(0)-8,X(t),Y(4)+8,t===50?'#81959c':'#dce4e4',1);
+      segment(X(t),Y(0)-8,X(t),Y(4)+8,t===50?'#587187':'#d6e1e6',1);
       if(t%50===0||right-left>145) text(t,'tick',X(t),h-16);
     }
     ctx.setLineDash([]);
     g.stats.forEach((s,j)=>{
       text(s.name,'trait',0,Y(j));text(s.mean.toFixed(1),'value',null,Y(j));
-      segment(left,Y(j),right,Y(j),'#dbe3e2',1);
+      segment(left,Y(j),right,Y(j),'#d6e1e6',1);
     });
     function profile(v,c,l) {
       ctx.strokeStyle=c;ctx.lineWidth=l;ctx.beginPath();
@@ -147,17 +147,17 @@ function start() {
     }
     if(range){
       ctx.lineCap='round';
-      g.stats.forEach((s,i)=>segment(X(s.low),Y(i),X(s.high),Y(i),'#a6dcd2',10));
+      g.stats.forEach((s,i)=>segment(X(s.low),Y(i),X(s.high),Y(i),'#c8e1eb',10));
       ctx.lineCap='butt';
     } else {
       ctx.globalAlpha=Math.min(.18,1.7/Math.sqrt(g.items.length));
-      for(const p of g.items) profile(p.values,'#617e89',.75);
+      for(const p of g.items) profile(p.values,'#587187',.75);
       ctx.globalAlpha=1;
     }
     const means=g.stats.map(s=>s.mean);
     ctx.lineJoin='round';
-    profile(means,'#ffffff',6);profile(means,'#076b62',3);
-    means.forEach((n,i)=>{dot(ctx,X(n),Y(i),6,'white');dot(ctx,X(n),Y(i),4.4,'#076b62')});
+    profile(means,'#ffffff',6);profile(means,'#155d73',3);
+    means.forEach((n,i)=>{dot(ctx,X(n),Y(i),6,'white');dot(ctx,X(n),Y(i),4.4,'#155d73')});
   }
   function choose(id) {
     selected=id;
